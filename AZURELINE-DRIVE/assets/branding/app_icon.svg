@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+ <defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#061c2c"/><stop offset="1" stop-color="#0b6580"/></linearGradient>
+  <linearGradient id="car" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#c8fbff"/><stop offset=".55" stop-color="#46cde9"/><stop offset="1" stop-color="#0c83b5"/></linearGradient>
+ </defs>
+ <rect x="18" y="18" width="476" height="476" rx="110" fill="url(#bg)"/>
+ <path d="M54 370 C146 320 222 323 300 365 S420 413 465 370" fill="none" stroke="#3dc7e6" stroke-width="16" opacity=".75" stroke-linecap="round"/>
+ <path d="M66 410 C160 370 250 382 324 415 S420 448 460 427" fill="none" stroke="#b2f4ff" stroke-width="6" opacity=".6" stroke-linecap="round"/>
+ <path d="M105 277 L145 186 Q157 158 191 158 H316 Q341 158 359 187 L402 277 L425 302 V344 H390 Q379 309 344 309 Q307 309 298 344 H209 Q201 309 164 309 Q127 309 118 344 H86 V302 Z" fill="url(#car)" stroke="#e2fcff" stroke-width="9" stroke-linejoin="round"/>
+ <path d="M165 190 H319 Q334 190 344 207 L369 260 H137 L156 207 Q160 194 165 190Z" fill="#0b2d40"/>
+ <path d="M249 190 V260" stroke="#7ce4f3" stroke-width="6" opacity=".65"/>
+ <circle cx="164" cy="340" r="31" fill="#081824" stroke="#9cecf8" stroke-width="10"/><circle cx="344" cy="340" r="31" fill="#081824" stroke="#9cecf8" stroke-width="10"/>
+ <path d="M115 284 H151 M363 284 H395" stroke="#f5fdff" stroke-width="12" stroke-linecap="round"/>
+</svg>
