@@ -1,28 +1,29 @@
 # AZURELINE DRIVE
 
-**Coastal Loop · Android ARM64 · Landscape · Godot 4.4**
+**Coastal Loop · Godot · Android ARM64 · Landscape**
 
-This repository contains the current development source package.
+This is the current development source for AZURELINE DRIVE.
 
-## Source package
+## Restore the source archive
 
-Download `AZURELINE-DRIVE-source.zip` from the repository root and extract it. The Godot project is in the `AZURELINE-DRIVE/` directory.
+The compressed source archive is split into GitHub-friendly chunks in this repository.
 
-## Build target
+On Linux / Ubuntu / Termux, download the repository files, place all `AZURELINE-DRIVE-source.tar.xz.part*` files in the same directory, then run:
 
-The project includes the Godot Android ARM64 export preset:
-`Android ARM64`
+```bash
+cat AZURELINE-DRIVE-source.tar.xz.part* > AZURELINE-DRIVE-source.tar.xz
+tar -xJf AZURELINE-DRIVE-source.tar.xz
+```
 
-Expected output:
+The extracted project folder is `AZURELINE-DRIVE/`.
+
+## Android export
+
+The project contains an Android ARM64 export preset and targets landscape orientation. Use a matching Godot editor/export template version and configure Android export tools before exporting.
+
+Expected output path:
 `AZURELINE-DRIVE/build/AZURELINE-DRIVE-Android.apk`
 
-## Build requirements
+## Build status
 
-- Godot 4.4 with matching export templates.
-- Android export SDK/JDK configured in Godot Editor > Editor Settings > Export > Android.
-- Export the preset named `Android ARM64`.
-
-## Notes
-
-The project is an in-development prototype. An APK is not included in this commit; a successful Android export and device test are still required.
-
+This repository commit contains the source archive only. An APK has **not** yet been built or device-tested. The source is an in-development prototype; performance and compatibility on Android hardware still need testing.
