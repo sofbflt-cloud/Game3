@@ -89,6 +89,7 @@ jobs:
 
           [resource]
           export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
           export/android/debug_keystore = "$HOME/.config/godot/debug.keystore"
           export/android/debug_keystore_user = "androiddebugkey"
           export/android/debug_keystore_pass = "android"
@@ -105,7 +106,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$PROJECT_DIR/build"
-          godot --headless --path "$PROJECT_DIR" --export-debug "Android ARM64" "$PROJECT_DIR/build/AZURELINE-DRIVE-Android.apk"
+          godot --headless --verbose --path "$PROJECT_DIR" --export-debug "Android ARM64" "$PROJECT_DIR/build/AZURELINE-DRIVE-Android.apk"
           APK="$PROJECT_DIR/build/AZURELINE-DRIVE-Android.apk"
           test -s "$APK"
           unzip -t "$APK" >/dev/null
