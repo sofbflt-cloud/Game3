@@ -1,29 +1,28 @@
-# AZURELINE DRIVE
+# AZURELINE DRIVE — Coastal Loop
 
-**Coastal Loop · Godot · Android ARM64 · Landscape**
+A Godot 4.4, landscape-first 3D driving prototype for Android ARM64.
 
-This is the current development source for AZURELINE DRIVE.
+## Project
 
-## Restore the source archive
+The full project source is in `AZURELINE-DRIVE/`. Start with `README_AR.md` and `BUILD_STATUS_AR.md`.
 
-The compressed source archive is split into GitHub-friendly chunks in this repository.
-
-On Linux / Ubuntu / Termux, download the repository files, place all `AZURELINE-DRIVE-source.tar.xz.part*` files in the same directory, then run:
+The car model is generated from original procedural geometry. From the project folder:
 
 ```bash
-cat AZURELINE-DRIVE-source.tar.xz.part* > AZURELINE-DRIVE-source.tar.xz
-tar -xJf AZURELINE-DRIVE-source.tar.xz
+python -m pip install -r requirements.txt
+python tools/generate_gt3_rs.py
 ```
 
-The extracted project folder is `AZURELINE-DRIVE/`.
+Then open `project.godot` in Godot 4.4, wait for asset import, configure matching Android export templates and SDK/JDK tools, and export the preset `Android ARM64`.
 
-## Android export
-
-The project contains an Android ARM64 export preset and targets landscape orientation. Use a matching Godot editor/export template version and configure Android export tools before exporting.
-
-Expected output path:
+Expected output:
 `AZURELINE-DRIVE/build/AZURELINE-DRIVE-Android.apk`
 
-## Build status
+## Current build status
 
-This repository commit contains the source archive only. An APK has **not** yet been built or device-tested. The source is an in-development prototype; performance and compatibility on Android hardware still need testing.
+- Source files are committed to this repository.
+- The original full ZIP source package is available in the current ChatGPT conversation.
+- A verified APK has **not** been produced yet.
+- No Android device installation or performance test has been completed.
+
+Please treat this as a development source, not a release-ready game.
