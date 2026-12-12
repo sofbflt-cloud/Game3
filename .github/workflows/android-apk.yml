@@ -1,0 +1,129 @@
+name: Build AZURELINE DRIVE Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "AZURELINE-DRIVE/**"
+      - ".github/workflows/android-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    name: Export Android ARM64 APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      GODOT_VERSION: "4.4.1"
+      PROJECT_DIR: "AZURELINE-DRIVE"
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Python for procedural assets
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Generate the missing 3D vehicle model
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade pip
+          python -m pip install -r "$PROJECT_DIR/requirements.txt"
+          python "$PROJECT_DIR/tools/generate_gt3_rs.py"
+          test -s "$PROJECT_DIR/assets/models/porsche_911_gt3rs_custom.glb"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages required by Godot 4.4
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" "cmake;3.10.2.4988404" "ndk;23.2.8568313"
+
+      - name: Install Godot 4.4.1 and matching export templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE_URL="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable"
+          curl -fL "$BASE_URL/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" -o /tmp/godot.zip
+          curl -fL "$BASE_URL/Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -o /tmp/godot-templates.tpz
+          unzip -q /tmp/godot.zip -d /tmp/godot-bin
+          sudo install -m 0755 "/tmp/godot-bin/Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot
+          mkdir -p "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p /tmp/godot-templates
+          unzip -q /tmp/godot-templates.tpz -d /tmp/godot-templates
+          cp -a /tmp/godot-templates/templates/. "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
+          godot --version
+
+      - name: Configure Android signing for a test APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.config/godot"
+          keytool -genkeypair -noprompt -keystore "$HOME/.config/godot/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -validity 10000 -keyalg RSA -keysize 2048
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/debug_keystore = "$HOME/.config/godot/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+
+      - name: Import project and assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --editor --path "$PROJECT_DIR" --quit
+
+      - name: Export and validate Android APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$PROJECT_DIR/build"
+          godot --headless --path "$PROJECT_DIR" --export-debug "Android ARM64" "$PROJECT_DIR/build/AZURELINE-DRIVE-Android.apk"
+          APK="$PROJECT_DIR/build/AZURELINE-DRIVE-Android.apk"
+          test -s "$APK"
+          unzip -t "$APK" >/dev/null
+          echo "APK_SIZE=$(du -h "$APK" | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+          echo "APK export completed and ZIP integrity check passed." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload APK as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AZURELINE-DRIVE-Android-APK
+          path: AZURELINE-DRIVE/build/AZURELINE-DRIVE-Android.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish direct APK download release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-build-${{ github.run_id }}
+          name: AZURELINE DRIVE Android build #${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          draft: false
+          make_latest: false
+          fail_on_unmatched_files: true
+          files: AZURELINE-DRIVE/build/AZURELINE-DRIVE-Android.apk
+
+      - name: Print direct download URL
+        shell: bash
+        run: |
+          echo "https://github.com/${GITHUB_REPOSITORY}/releases/download/apk-build-${GITHUB_RUN_ID}/AZURELINE-DRIVE-Android.apk" >> "$GITHUB_STEP_SUMMARY"
