@@ -84,7 +84,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$HOME/.config/godot"
           keytool -genkeypair -noprompt -keystore "$HOME/.config/godot/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -validity 10000 -keyalg RSA -keysize 2048
-          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          cat > "$HOME/.config/godot/editor_settings-4.4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
 
           [resource]
