@@ -1,0 +1,9 @@
+.godot/
+.import/
+build/*
+!build/.gitkeep
+*.tmp
+*.bak
+android/
+*.keystore
+*.jks
