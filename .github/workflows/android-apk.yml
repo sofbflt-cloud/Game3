@@ -105,9 +105,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "$PROJECT_DIR/build"
-          godot --headless --verbose --path "$PROJECT_DIR" --export-debug "Android ARM64" "$PROJECT_DIR/build/AZURELINE-DRIVE-Android.apk"
-          APK="$PROJECT_DIR/build/AZURELINE-DRIVE-Android.apk"
+          mkdir -p "$GITHUB_WORKSPACE/$PROJECT_DIR/build"
+          APK="$GITHUB_WORKSPACE/$PROJECT_DIR/build/AZURELINE-DRIVE-Android.apk"
+          godot --headless --verbose --path "$GITHUB_WORKSPACE/$PROJECT_DIR" --export-debug "Android ARM64" "$APK"
           test -s "$APK"
           unzip -t "$APK" >/dev/null
           echo "APK_SIZE=$(du -h "$APK" | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
