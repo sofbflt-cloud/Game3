@@ -32,3 +32,6 @@ common/enable_pause_aware_picking=true
 
 [gui]
 theme/default_font_multichannel_signed_distance_field=true
+
+[rendering]
+textures/vram_compression/import_etc2_astc=true
