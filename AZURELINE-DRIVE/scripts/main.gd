@@ -4,20 +4,33 @@ const RoadWorldScript = preload("res://scripts/road_world.gd")
 const CarFactoryScript = preload("res://scripts/car_factory.gd")
 const HudScript = preload("res://scripts/coast_hud.gd")
 const AudioScript = preload("res://scripts/audio_manager.gd")
+const ShowroomScript = preload("res://scripts/showroom.gd")
 
 const MAX_SPEED := 90.0
 const ACCELERATION := 24.0
 const BRAKE_POWER := 88.0
 const ROAD_EDGE := 7.6
 const PLAYER_GROUND_OFFSET := 0.13
+const MODE_AUTOMATIC := "automatic"
+const MODE_MANUAL := "manual"
+const MODE_CRUISE := "cruise"
+const CRUISE_DEFAULT_KMH := 68.0
 
 var road
+var showroom: Node3D
 var player: Node3D
 var camera: Camera3D
 var hud
 var audio_manager: AzurelineAudio
 var traffic: Array[Dictionary] = []
-var selected_paint := Color(0.96, 0.72, 0.12)
+var selected_paint := Color(0.93, 0.95, 0.96)
+var driving_mode := MODE_AUTOMATIC
+var manual_gear := 1
+var traffic_enabled := true
+var plate_visible := true
+var cruise_enabled := false
+var cruise_target_kmh := CRUISE_DEFAULT_KMH
+var showroom_view_index := 0
 var controls := {"left": false, "right": false, "throttle": false, "brake": false}
 
 var speed_kmh: float = 0.0
@@ -48,6 +61,7 @@ func _ready() -> void:
 	add_child(road)
 	road.build()
 	_create_player()
+	_create_showroom()
 	_create_traffic()
 	_create_camera()
 	_create_audio()
@@ -60,8 +74,13 @@ func _ready() -> void:
 	hud.restart_requested.connect(_restart_route)
 	hud.paint_requested.connect(_set_paint)
 	hud.sound_requested.connect(_set_sound)
-	_update_vehicle_pose(0.0)
-	_update_camera(1.0)
+	hud.mode_requested.connect(_set_driving_mode)
+	hud.traffic_requested.connect(_set_traffic_enabled)
+	hud.plate_requested.connect(_set_plate_visible)
+	hud.gear_shift_requested.connect(_shift_gear)
+	hud.showroom_view_requested.connect(_cycle_showroom_view)
+	_position_player_in_showroom()
+	_update_showroom_camera()
 
 func _setup_input_actions() -> void:
 	_add_key_action("drive_accelerate", KEY_W)
@@ -72,6 +91,8 @@ func _setup_input_actions() -> void:
 	_add_key_action("drive_left", KEY_LEFT)
 	_add_key_action("drive_right", KEY_D)
 	_add_key_action("drive_right", KEY_RIGHT)
+	_add_key_action("drive_gear_up", KEY_E)
+	_add_key_action("drive_gear_down", KEY_Q)
 	_add_key_action("drive_pause", KEY_ESCAPE)
 
 func _add_key_action(action_name: String, key_code: int) -> void:
@@ -133,6 +154,35 @@ func _create_player() -> void:
 	add_child(player)
 	player.global_transform = Transform3D(Basis.looking_at(sample["tangent"], Vector3.UP), sample["position"] + Vector3.UP * PLAYER_GROUND_OFFSET)
 
+func _create_showroom() -> void:
+	showroom = ShowroomScript.new()
+	showroom.name = "AZURELINE_Premium_Showroom"
+	add_child(showroom)
+	showroom.build()
+
+func _position_player_in_showroom() -> void:
+	if player:
+		player.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 10.18, 0.0))
+
+func _update_showroom_camera() -> void:
+	if not camera:
+		return
+	var views := [
+		Vector3(7.4, 13.7, 10.4),
+		Vector3(10.8, 12.5, 0.4),
+		Vector3(-7.4, 13.1, 9.2)
+	]
+	camera.global_position = views[showroom_view_index]
+	camera.fov = 43.0
+	camera.look_at(Vector3(0.0, 10.95, 0.0), Vector3.UP)
+
+func _cycle_showroom_view() -> void:
+	if game_active:
+		_toggle_camera()
+		return
+	showroom_view_index = (showroom_view_index + 1) % 3
+	_update_showroom_camera()
+
 func _create_traffic() -> void:
 	var paint_colors: Array[Color] = [
 		Color(0.78, 0.20, 0.12), Color(0.70, 0.76, 0.78), Color(0.86, 0.62, 0.18),
@@ -141,6 +191,7 @@ func _create_traffic() -> void:
 	for i in range(6):
 		var car := CarFactoryScript.create_traffic_car(paint_colors[i], "COAST_TRAFFIC_%02d" % (i + 1))
 		car.scale = Vector3.ONE * 0.94
+		car.visible = false
 		add_child(car)
 		var lane := -4.4 if i % 2 == 0 else 4.4
 		var record := {"car": car, "progress": 190.0 + float(i) * 520.0, "speed": 34.0 + float((i * 7) % 21), "lane": lane}
@@ -166,6 +217,13 @@ func _start_drive() -> void:
 	paused = false
 	elapsed_seconds = 0.0
 	_collision_cooldown = 0.0
+	if showroom:
+		showroom.visible = false
+	for record in traffic:
+		var traffic_car: Node3D = record["car"]
+		traffic_car.visible = traffic_enabled
+	_update_vehicle_pose(0.0)
+	_update_camera(1.0)
 	if audio_manager:
 		audio_manager.set_drive_state(speed_kmh, 0.12, false, 0.0, false, true, false)
 		audio_manager.notify_engine_start()
@@ -201,6 +259,35 @@ func _set_paint(color: Color) -> void:
 		player = CarFactoryScript.create_car(selected_paint, "AZURELINE_911_GT3_RS")
 		add_child(player)
 		player.global_transform = old_transform
+		CarFactoryScript.set_license_plate_visible(player, plate_visible)
+
+func _set_driving_mode(mode: String) -> void:
+	if mode not in [MODE_AUTOMATIC, MODE_MANUAL, MODE_CRUISE]:
+		return
+	driving_mode = mode
+	manual_gear = _gear_for_speed(speed_kmh)
+	cruise_enabled = mode == MODE_CRUISE
+	cruise_target_kmh = clampf(maxf(speed_kmh, CRUISE_DEFAULT_KMH), 45.0, MAX_SPEED)
+
+func _set_traffic_enabled(enabled: bool) -> void:
+	traffic_enabled = enabled
+	for record in traffic:
+		var traffic_car: Node3D = record["car"]
+		traffic_car.visible = enabled and game_active
+
+func _set_plate_visible(enabled: bool) -> void:
+	plate_visible = enabled
+	if player:
+		CarFactoryScript.set_license_plate_visible(player, enabled)
+
+func _shift_gear(direction: int) -> void:
+	if driving_mode != MODE_MANUAL or not game_active or paused:
+		return
+	var next_gear := clampi(manual_gear + direction, 1, 6)
+	if next_gear != manual_gear:
+		manual_gear = next_gear
+		if audio_manager:
+			audio_manager.notify_gear_shift()
 
 func _restart_route() -> void:
 	speed_kmh = 0.0
@@ -216,6 +303,9 @@ func _restart_route() -> void:
 	line_release_timer = 0.0
 	_last_checkpoint = -1
 	_last_gear = 1
+	manual_gear = 1
+	cruise_enabled = driving_mode == MODE_CRUISE
+	cruise_target_kmh = CRUISE_DEFAULT_KMH
 	paused = false
 	game_active = true
 	_current_steer = 0.0
@@ -232,6 +322,10 @@ func _restart_route() -> void:
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("drive_pause") and game_active:
 		_toggle_pause()
+	if event.is_action_pressed("drive_gear_up"):
+		_shift_gear(1)
+	if event.is_action_pressed("drive_gear_down"):
+		_shift_gear(-1)
 
 func _physics_process(delta: float) -> void:
 	if not game_active or paused:
@@ -240,7 +334,16 @@ func _physics_process(delta: float) -> void:
 	_collision_cooldown = maxf(0.0, _collision_cooldown - delta)
 	var throttle := bool(controls["throttle"]) or Input.is_action_pressed("drive_accelerate")
 	var brake := bool(controls["brake"]) or Input.is_action_pressed("drive_brake")
-	if throttle:
+	if driving_mode == MODE_CRUISE and cruise_enabled:
+		if brake:
+			cruise_enabled = false
+			speed_kmh = move_toward(speed_kmh, 0.0, BRAKE_POWER * delta)
+		elif throttle:
+			cruise_target_kmh = minf(MAX_SPEED, cruise_target_kmh + 7.5 * delta)
+			speed_kmh = move_toward(speed_kmh, cruise_target_kmh, ACCELERATION * 0.72 * delta)
+		else:
+			speed_kmh = move_toward(speed_kmh, cruise_target_kmh, ACCELERATION * 0.62 * delta)
+	elif throttle:
 		speed_kmh = move_toward(speed_kmh, MAX_SPEED, ACCELERATION * delta)
 	elif brake:
 		speed_kmh = move_toward(speed_kmh, 0.0, BRAKE_POWER * delta)
@@ -260,7 +363,8 @@ func _physics_process(delta: float) -> void:
 		var speed_factor := clampf(speed_kmh / 55.0, 0.0, 1.0)
 		lateral_offset += steer * steer_rate * speed_factor * delta
 	else:
-		lateral_offset = move_toward(lateral_offset, 0.0, 0.34 * delta)
+		var centering_rate := 1.25 if driving_mode == MODE_CRUISE else 0.34
+		lateral_offset = move_toward(lateral_offset, 0.0, centering_rate * delta)
 	lateral_offset = clampf(lateral_offset, -11.2, 11.2)
 
 	var offroad := absf(lateral_offset) > ROAD_EDGE
@@ -273,6 +377,10 @@ func _physics_process(delta: float) -> void:
 	_update_traffic(delta)
 	_update_camera(delta)
 	var gear := _gear_for_speed(speed_kmh)
+	if driving_mode == MODE_MANUAL:
+		var manual_speed_limits := [18.0, 33.0, 48.0, 63.0, 78.0, MAX_SPEED]
+		speed_kmh = minf(speed_kmh, float(manual_speed_limits[manual_gear - 1]))
+		gear = manual_gear
 	if gear != _last_gear:
 		if audio_manager:
 			audio_manager.notify_gear_shift()
@@ -280,7 +388,7 @@ func _physics_process(delta: float) -> void:
 	var rpm := _rpm_for_speed(speed_kmh, gear, throttle)
 	if audio_manager:
 		audio_manager.set_drive_state(speed_kmh, rpm, throttle, steer, offroad, game_active, paused)
-	hud.update_drive(speed_kmh, rpm, gear, total_distance_m / 1000.0, elapsed_seconds, progress_m / road.track_length, offroad, total_points, line_chain_points, line_multiplier, corner_angle, clean_line_active)
+	hud.update_drive(speed_kmh, rpm, gear, total_distance_m / 1000.0, elapsed_seconds, progress_m / road.track_length, offroad, total_points, line_chain_points, line_multiplier, corner_angle, clean_line_active, driving_mode, cruise_enabled)
 	var checkpoint := int(total_distance_m / 500.0)
 	if checkpoint > _last_checkpoint:
 		_last_checkpoint = checkpoint
@@ -332,6 +440,8 @@ func _update_vehicle_pose(steer: float, braking: bool = false) -> void:
 		CarFactoryScript.set_wheel_spin(record["car"], float(record["speed"]) / 3.6 * get_physics_process_delta_time() / 0.43)
 
 func _update_traffic(delta: float) -> void:
+	if not traffic_enabled:
+		return
 	for record in traffic:
 		record["progress"] = fposmod(float(record["progress"]) + float(record["speed"]) / 3.6 * delta, road.track_length)
 		_place_traffic_car(record)
