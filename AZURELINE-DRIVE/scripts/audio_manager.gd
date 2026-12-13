@@ -44,7 +44,7 @@ func _make_generator_player(player_name: String, volume: float, buffer_length: f
 	return player
 
 func set_drive_state(speed: float, rpm: float, throttle: bool, steering: float, offroad: bool, active: bool, paused: bool) -> void:
-	speed_kmh = clampf(speed, 0.0, 90.0)
+	speed_kmh = clampf(speed, 0.0, 110.0)
 	rpm_norm = clampf(rpm, 0.0, 1.0)
 	throttle_amount = 1.0 if throttle and active and not paused else 0.0
 	steering_amount = absf(steering) if active and not paused else 0.0
