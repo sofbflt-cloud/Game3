@@ -162,6 +162,7 @@ func _build_road() -> void:
 	_build_road_strip(-7.75, 0.10, _material(Color(0.94, 0.78, 0.36), 0.7), 0.17, "Island_Edge_Line")
 	_build_road_markings()
 	_build_guardrails()
+	_build_reflectors()
 
 func _build_road_strip(offset: float, half_width: float, material: Material, y_offset: float, object_name: String) -> void:
 	var st := SurfaceTool.new()
@@ -191,24 +192,9 @@ func _build_road_strip(offset: float, half_width: float, material: Material, y_o
 	add_child(mesh_instance)
 
 func _build_road_markings() -> void:
-	var stripe := BoxMesh.new()
-	stripe.size = Vector3(0.18, 0.035, 7.0)
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	var amount := ceili(float(int(track_length)) / 19.0)
-	mm.mesh = stripe
-	mm.instance_count = amount
-	var index := 0
-	for d in range(0, int(track_length), 19):
-		var s := get_sample(float(d))
-		var basis := Basis.looking_at(s["tangent"], Vector3.UP)
-		mm.set_instance_transform(index, Transform3D(basis, s["position"] + Vector3.UP * 0.205))
-		index += 1
-	var stripes := MultiMeshInstance3D.new()
-	stripes.name = "Broken_White_Center_Markings"
-	stripes.multimesh = mm
-	stripes.material_override = _material(Color(0.88, 0.92, 0.90), 0.62)
-	add_child(stripes)
+	var gold := _material(Color(0.98, 0.72, 0.22), 0.62, 0.08)
+	_build_road_strip(-0.24, 0.075, gold, 0.205, "Double_Golden_Center_Line_Left")
+	_build_road_strip(0.24, 0.075, gold, 0.205, "Double_Golden_Center_Line_Right")
 
 func _build_guardrails() -> void:
 	var beam := BoxMesh.new()
@@ -232,6 +218,23 @@ func _build_guardrails() -> void:
 		rail.multimesh = mm
 		rail.material_override = mat
 		add_child(rail)
+
+func _build_reflectors() -> void:
+	var post_mesh := BoxMesh.new()
+	post_mesh.size = Vector3(0.20, 1.18, 0.30)
+	var marker_count := maxi(1, int(floor((float(int(track_length) - 25)) / 46.0)) + 1)
+	for side_index in range(2):
+		var side_sign := -1.0 if side_index == 0 else 1.0
+		var markers := _new_multimesh(post_mesh, marker_count)
+		var index := 0
+		for d in range(24, int(track_length), 46):
+			var sample := get_sample(float(d))
+			var position: Vector3 = sample["position"] + sample["side"] * side_sign * 9.95 + Vector3.UP * 0.62
+			var basis := Basis.looking_at(sample["tangent"], Vector3.UP)
+			markers.set_instance_transform(index, Transform3D(basis, position))
+			index += 1
+		var color := Color(0.96, 0.77, 0.42) if side_index == 0 else Color(0.82, 0.92, 0.96)
+		_add_multimesh(markers, _material(color, 0.28, 0.05), "Coastal_Reflectors_%d" % side_index)
 
 func _build_forest() -> void:
 	var trunk_mesh := CylinderMesh.new()
