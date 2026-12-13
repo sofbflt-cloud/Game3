@@ -30,6 +30,7 @@ static func create_car(paint: Color = Color(0.96, 0.72, 0.12), car_name: String 
 	set_paint(root, paint)
 	_add_headlights(root)
 	_add_brake_glow(root)
+	_add_boost_glow(root)
 	return root
 
 # Traffic is deliberately simplified to preserve the GPU budget for the hero car.
@@ -131,6 +132,21 @@ static func set_brake_lights(car: Node3D, enabled: bool) -> void:
 	for child in car.get_children():
 		if child is OmniLight3D and String(child.name).begins_with("Brake_Light_"):
 			(child as OmniLight3D).light_energy = 1.8 if enabled else 0.0
+
+static func _add_boost_glow(root: Node3D) -> void:
+	for x in [-0.43, 0.43]:
+		var glow := OmniLight3D.new()
+		glow.name = "Boost_Glow_%s" % str(x)
+		glow.position = Vector3(x, 0.36, 2.50)
+		glow.light_color = Color(0.18, 0.74, 1.0)
+		glow.light_energy = 0.0
+		glow.omni_range = 5.5
+		root.add_child(glow)
+
+static func set_boost_effect(car: Node3D, enabled: bool) -> void:
+	for child in car.get_children():
+		if child is OmniLight3D and String(child.name).begins_with("Boost_Glow_"):
+			(child as OmniLight3D).light_energy = 1.55 if enabled else 0.0
 
 static func _add_box(parent: Node3D, object_name: String, dimensions: Vector3, position: Vector3, material: Material) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
