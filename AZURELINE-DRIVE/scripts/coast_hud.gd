@@ -38,7 +38,7 @@ var line_multiplier_label: Label
 var corner_angle_label: Label
 var line_quality_label: Label
 var line_bar: ColorRect
-var selected_paint := Color(0.96, 0.72, 0.12)
+var selected_paint := Color(0.93, 0.95, 0.96)
 var sound_enabled := true
 var _menu_title: Label
 
@@ -373,7 +373,7 @@ func _add_paint_chip(parent: HBoxContainer, color: Color, name_text: String) -> 
 	chip.custom_minimum_size = Vector2(88, 48)
 	chip.text = name_text
 	chip.add_theme_font_size_override("font_size", 9)
-	chip.add_theme_color_override("font_color", Color(0.97, 0.99, 1.0))
+	chip.add_theme_color_override("font_color", Color(0.07, 0.10, 0.12) if color.get_luminance() > 0.56 else Color(0.97, 0.99, 1.0))
 	var style := _style(color, 9)
 	style.border_width_left = 2
 	style.border_width_right = 2
