@@ -2,7 +2,7 @@ extends Control
 class_name SpeedGauge
 
 var speed_value: float = 0.0
-var max_speed: float = 90.0
+var max_speed: float = 110.0
 var rpm_value: float = 0.0
 var gear_value: int = 1
 
