@@ -48,12 +48,12 @@ func _build_architecture() -> void:
 	var slat_mesh := BoxMesh.new()
 	slat_mesh.size = Vector3(0.055, 5.8, 0.14)
 	var slats := MultiMesh.new()
-	slat.transform_format = MultiMesh.TRANSFORM_3D
-	slat.mesh = slat_mesh
-	slat.instance_count = 19
+	slats.transform_format = MultiMesh.TRANSFORM_3D
+	slats.mesh = slat_mesh
+	slats.instance_count = 19
 	for i in range(19):
 		var x := -11.8 + float(i) * 1.31
-		slat.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(x, 14.0, -11.95)))
+		slats.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(x, 14.0, -11.95)))
 	var slat_instance := MultiMeshInstance3D.new()
 	slat_instance.name = "Rear_Acoustic_Slats"
 	slat_instance.multimesh = slats
