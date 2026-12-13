@@ -10,7 +10,8 @@
 - Added a control-reference overlay and mode telemetry.
 - Updated the generated hero-car wheel material to racing red.
 - Preserved the Android landscape target and Compatibility Renderer.
-- Source update only: Godot import, APK export and Android device performance remain unverified.
+- Optimized repeated showroom trim with MultiMesh instances to reduce draw calls on mobile.
+- GitHub Actions / Godot 4.4.1 headless import, Android ARM64 APK export and APK ZIP integrity validation passed; physical Android device performance remains unverified.
 
 ## 0.3.0 — Reference HUD / 911-inspired car / audio
 - Replaced the starter car with an original 911 GT3 RS-inspired procedural GLB.
