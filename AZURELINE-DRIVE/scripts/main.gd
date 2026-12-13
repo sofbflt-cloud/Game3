@@ -268,6 +268,7 @@ func _restart_route() -> void:
 	line_release_timer = 0.0
 	_last_checkpoint = -1
 	_last_gear = 1
+	_manual_gear = 1
 	paused = false
 	game_active = true
 	_current_steer = 0.0
