@@ -8,6 +8,8 @@ signal camera_requested
 signal restart_requested
 signal paint_requested(paint: Color)
 signal sound_requested(enabled: bool)
+signal shift_requested(direction: int)
+signal transmission_changed(manual: bool)
 
 const GaugeScript = preload("res://scripts/speed_gauge.gd")
 const MiniMapScript = preload("res://scripts/mini_map.gd")
@@ -31,6 +33,14 @@ var line_quality_label: Label
 var line_bar: ColorRect
 var selected_paint := Color(0.96, 0.72, 0.12)
 var sound_enabled := true
+var gear_down_button: Button
+var gear_up_button: Button
+var boost_fill: ColorRect
+var boost_label: Label
+var transmission_button: Button
+var manual_transmission := false
+var _notice_timer: float = 0.0
+var _notice_message := ""
 var _menu_title: Label
 
 func _ready() -> void:
@@ -155,6 +165,46 @@ func _build_drive_hud() -> void:
 	_make_touch_button(drive_layer, "▶", Vector2(336, -144), Vector2(108, 112), "right", Color(0.02, 0.07, 0.10, 0.62), Control.PRESET_BOTTOM_LEFT)
 	_make_touch_button(drive_layer, "BRAKE", Vector2(-528, -128), Vector2(112, 100), "brake", Color(0.28, 0.045, 0.045, 0.78), Control.PRESET_BOTTOM_RIGHT)
 	_make_touch_button(drive_layer, "THROTTLE", Vector2(-404, -136), Vector2(120, 108), "throttle", Color(0.025, 0.30, 0.36, 0.82), Control.PRESET_BOTTOM_RIGHT)
+	_make_touch_button(drive_layer, "NITRO", Vector2(-64, -132), Vector2(128, 78), "boost", Color(0.38, 0.16, 0.055, 0.88), Control.PRESET_CENTER_BOTTOM)
+
+	var boost_track := ColorRect.new()
+	boost_track.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	boost_track.offset_left = -64
+	boost_track.offset_top = -157
+	boost_track.offset_right = 64
+	boost_track.offset_bottom = -149
+	boost_track.color = Color(0.015, 0.035, 0.045, 0.88)
+	drive_layer.add_child(boost_track)
+	boost_fill = ColorRect.new()
+	boost_fill.size = Vector2(128, 8)
+	boost_fill.color = Color(0.16, 0.78, 0.96)
+	boost_track.add_child(boost_fill)
+	boost_label = _label(drive_layer, "NITRO  100%", Vector2.ZERO, 10, Color(0.62, 0.89, 0.98))
+	boost_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	boost_label.offset_left = -80
+	boost_label.offset_top = -181
+	boost_label.offset_right = 80
+	boost_label.offset_bottom = -160
+	boost_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	gear_down_button = _make_button("−", Vector2(66, 66), Color(0.035, 0.10, 0.14, 0.88))
+	gear_down_button.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	gear_down_button.offset_left = -228
+	gear_down_button.offset_top = -119
+	gear_down_button.offset_right = -162
+	gear_down_button.offset_bottom = -53
+	gear_down_button.visible = false
+	gear_down_button.pressed.connect(func(): shift_requested.emit(-1))
+	drive_layer.add_child(gear_down_button)
+	gear_up_button = _make_button("+", Vector2(66, 66), Color(0.035, 0.10, 0.14, 0.88))
+	gear_up_button.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	gear_up_button.offset_left = -154
+	gear_up_button.offset_top = -119
+	gear_up_button.offset_right = -88
+	gear_up_button.offset_bottom = -53
+	gear_up_button.visible = false
+	gear_up_button.pressed.connect(func(): shift_requested.emit(1))
+	drive_layer.add_child(gear_up_button)
 
 	status_label = _label(drive_layer, "FOLLOW THE COAST  •  ENJOY THE DRIVE", Vector2.ZERO, 11, Color(0.78, 0.88, 0.92))
 	status_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -201,9 +251,18 @@ func _build_menu() -> void:
 	_add_paint_chip(paints, Color(0.92, 0.16, 0.055), "GUARDS RED")
 	_add_paint_chip(paints, Color(0.96, 0.72, 0.12), "GT YELLOW")
 	_add_paint_chip(paints, Color(0.055, 0.16, 0.23), "OCEAN BLUE")
-	var start := _make_button("START ENGINE   ▶", Vector2(330, 76), Color(0.035, 0.40, 0.50, 1.0))
-	start.position = Vector2(103, 314)
-	start.size = Vector2(330, 76)
+	transmission_button = _make_button("TRANSMISSION  ·  AUTOMATIC", Vector2(330, 30), Color(0.035, 0.17, 0.22, 1.0))
+	transmission_button.position = Vector2(103, 290)
+	transmission_button.size = Vector2(330, 30)
+	transmission_button.pressed.connect(func():
+		manual_transmission = not manual_transmission
+		set_transmission_mode(manual_transmission)
+		transmission_changed.emit(manual_transmission)
+	)
+	panel.add_child(transmission_button)
+	var start := _make_button("START ENGINE   ▶", Vector2(330, 68), Color(0.035, 0.40, 0.50, 1.0))
+	start.position = Vector2(103, 330)
+	start.size = Vector2(330, 68)
 	start.add_theme_font_size_override("font_size", 18)
 	start.pressed.connect(func():
 		menu_layer.visible = false
@@ -213,7 +272,7 @@ func _build_menu() -> void:
 	var foot := _label(panel, "LANDSCAPE  •  TOUCH CONTROLS  •  CHASE / HOOD CAMERA", Vector2(0, 420), 10, Color(0.48, 0.70, 0.76))
 	foot.size = Vector2(536, 20)
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var version := _label(panel, "MOBILE DEVELOPMENT BUILD  0.3.0", Vector2(0, 475), 9, Color(0.35, 0.55, 0.61))
+	var version := _label(panel, "MOBILE DEVELOPMENT BUILD  0.4.0", Vector2(0, 475), 9, Color(0.35, 0.55, 0.61))
 	version.size = Vector2(536, 18)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
@@ -341,6 +400,39 @@ func _style(color: Color, radius: int) -> StyleBoxFlat:
 func set_paused(value: bool) -> void:
 	pause_layer.visible = value
 
+func set_transmission_mode(manual: bool) -> void:
+	manual_transmission = manual
+	if transmission_button:
+		transmission_button.text = "TRANSMISSION  ·  MANUAL" if manual else "TRANSMISSION  ·  AUTOMATIC"
+	if gear_down_button:
+		gear_down_button.visible = manual
+	if gear_up_button:
+		gear_up_button.visible = manual
+
+func set_best_score(points: int) -> void:
+	if highscore_label:
+		highscore_label.text = "PERSONAL BEST  ·  %06d PTS" % points if points > 0 else "▏  NO RECORD YET — BUILD YOUR BEST RUN"
+
+func update_boost(charge: float, active: bool) -> void:
+	var amount := clampf(charge, 0.0, 1.0)
+	if boost_fill:
+		boost_fill.size.x = 128.0 * amount
+		boost_fill.color = Color(0.28, 0.88, 1.0) if active else Color(0.16, 0.68, 0.88)
+	if boost_label:
+		boost_label.text = "NITRO  %02d%%" % int(round(amount * 100.0))
+		boost_label.add_theme_color_override("font_color", Color(0.72, 0.96, 1.0) if active else Color(0.62, 0.89, 0.98))
+
+func set_notice(message: String) -> void:
+	_notice_message = message
+	_notice_timer = 1.8
+
+func _process(delta: float) -> void:
+	if _notice_timer > 0.0:
+		_notice_timer = maxf(0.0, _notice_timer - delta)
+		if _notice_timer > 0.0 and status_label:
+			status_label.text = _notice_message
+			status_label.add_theme_color_override("font_color", Color(1.0, 0.61, 0.36))
+
 func update_drive(speed: float, rpm: float, gear: int, distance_km: float, elapsed: float, progress_ratio: float, offroad: bool, points: int, line_score: int, line_multiplier: float, corner_angle: float, clean_line: bool) -> void:
 	if speed_gauge:
 		speed_gauge.set_reading(speed, rpm, gear)
@@ -364,7 +456,7 @@ func update_drive(speed: float, rpm: float, gear: int, distance_km: float, elaps
 	if line_bar:
 		line_bar.color = Color(0.28, 0.78, 0.87) if clean_line else Color(0.34, 0.56, 0.62, 0.75)
 		line_bar.size.x = lerpf(60.0, 468.0, clampf(corner_angle / 28.0, 0.0, 1.0))
-	if status_label:
+	if status_label and _notice_timer <= 0.0:
 		status_label.text = "OFF THE LINE  /  SLOW DOWN" if offroad else ("PRECISION LINE BONUS  •  KEEP IT SMOOTH" if clean_line else "FOLLOW THE CIRCUIT  •  ENJOY THE DRIVE")
 		status_label.add_theme_color_override("font_color", Color(1.0, 0.67, 0.42) if offroad else Color(0.70, 0.89, 0.94))
 
