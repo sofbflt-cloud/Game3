@@ -30,6 +30,7 @@ static func create_car(paint: Color = Color(0.96, 0.72, 0.12), car_name: String 
 	set_paint(root, paint)
 	_add_headlights(root)
 	_add_brake_glow(root)
+	_add_license_plates(root)
 	return root
 
 # Traffic is deliberately simplified to preserve the GPU budget for the hero car.
@@ -106,6 +107,43 @@ static func set_wheel_steer(car: Node3D, amount: float) -> void:
 		if is_instance_valid(wheel):
 			wheel.rotate_y(delta_angle)
 	car.set_meta("wheel_steer", clampf(amount, -1.0, 1.0) * deg_to_rad(25.0))
+
+static func set_license_plate_visible(car: Node3D, enabled: bool) -> void:
+	if car.has_meta("license_plates"):
+		var plates := car.get_meta("license_plates") as Node3D
+		if is_instance_valid(plates):
+			plates.visible = enabled
+
+static func _add_license_plates(root: Node3D) -> void:
+	var group := Node3D.new()
+	group.name = "License_Plates"
+	root.add_child(group)
+	var plate_material := StandardMaterial3D.new()
+	plate_material.albedo_color = Color(0.012, 0.020, 0.027)
+	plate_material.metallic = 0.22
+	plate_material.roughness = 0.32
+	for is_rear in [false, true]:
+		var plate := MeshInstance3D.new()
+		plate.name = "Rear_Plate" if is_rear else "Front_Plate"
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(0.82, 0.19, 0.035)
+		plate.mesh = mesh
+		plate.material_override = plate_material
+		plate.position = Vector3(0.0, 0.64, 2.40 if is_rear else -2.43)
+		plate.rotation.y = PI if is_rear else 0.0
+		group.add_child(plate)
+		var text := Label3D.new()
+		text.name = "Plate_Text"
+		text.text = "AZURELINE"
+		text.position = Vector3(0.0, 0.64, 2.421 if is_rear else -2.451)
+		text.rotation.y = PI if is_rear else 0.0
+		text.font_size = 34
+		text.pixel_size = 0.003
+		text.modulate = Color(0.90, 0.96, 0.98)
+		text.outline_size = 3
+		text.outline_modulate = Color(0.005, 0.012, 0.018)
+		group.add_child(text)
+	root.set_meta("license_plates", group)
 
 static func _add_headlights(root: Node3D) -> void:
 	for x in [-0.58, 0.58]:
