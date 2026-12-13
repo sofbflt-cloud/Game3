@@ -52,6 +52,10 @@ var _collision_cooldown: float = 0.0
 var _last_gear: int = 1
 var _current_steer: float = 0.0
 
+func _process(delta: float) -> void:
+	if not game_active and not paused and showroom and showroom.visible and player:
+		player.rotate_y(delta * 0.11)
+
 func _ready() -> void:
 	Engine.max_fps = 60
 	_setup_input_actions()
@@ -286,8 +290,6 @@ func _shift_gear(direction: int) -> void:
 	var next_gear := clampi(manual_gear + direction, 1, 6)
 	if next_gear != manual_gear:
 		manual_gear = next_gear
-		if audio_manager:
-			audio_manager.notify_gear_shift()
 
 func _restart_route() -> void:
 	speed_kmh = 0.0
