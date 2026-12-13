@@ -8,12 +8,21 @@ signal camera_requested
 signal restart_requested
 signal paint_requested(paint: Color)
 signal sound_requested(enabled: bool)
+signal mode_requested(mode: String)
+signal traffic_requested(enabled: bool)
+signal plate_requested(enabled: bool)
+signal gear_shift_requested(direction: int)
+signal showroom_view_requested
 
 const GaugeScript = preload("res://scripts/speed_gauge.gd")
 const MiniMapScript = preload("res://scripts/mini_map.gd")
 
 var root: Control
 var drive_layer: Control
+var controls_layer: ColorRect
+var gear_up_button: Button
+var gear_down_button: Button
+var drive_mode_label: Label
 var menu_layer: ColorRect
 var pause_layer: ColorRect
 var speed_gauge: SpeedGauge
@@ -44,6 +53,7 @@ func _build_ui() -> void:
 	_build_drive_hud()
 	_build_menu()
 	_build_pause()
+	_build_controls()
 
 func _build_drive_hud() -> void:
 	drive_layer = Control.new()
@@ -155,6 +165,28 @@ func _build_drive_hud() -> void:
 	_make_touch_button(drive_layer, "▶", Vector2(336, -144), Vector2(108, 112), "right", Color(0.02, 0.07, 0.10, 0.62), Control.PRESET_BOTTOM_LEFT)
 	_make_touch_button(drive_layer, "BRAKE", Vector2(-528, -128), Vector2(112, 100), "brake", Color(0.28, 0.045, 0.045, 0.78), Control.PRESET_BOTTOM_RIGHT)
 	_make_touch_button(drive_layer, "THROTTLE", Vector2(-404, -136), Vector2(120, 108), "throttle", Color(0.025, 0.30, 0.36, 0.82), Control.PRESET_BOTTOM_RIGHT)
+	gear_down_button = _make_button("−", Vector2(62, 52), Color(0.045, 0.10, 0.13, 0.88))
+	gear_down_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	gear_down_button.offset_left = -432
+	gear_down_button.offset_top = -342
+	gear_down_button.offset_right = -370
+	gear_down_button.offset_bottom = -290
+	gear_down_button.add_theme_font_size_override("font_size", 22)
+	gear_down_button.visible = false
+	gear_down_button.pressed.connect(func(): gear_shift_requested.emit(-1))
+	drive_layer.add_child(gear_down_button)
+	gear_up_button = _make_button("+", Vector2(62, 52), Color(0.035, 0.22, 0.28, 0.92))
+	gear_up_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	gear_up_button.offset_left = -362
+	gear_up_button.offset_top = -342
+	gear_up_button.offset_right = -300
+	gear_up_button.offset_bottom = -290
+	gear_up_button.add_theme_font_size_override("font_size", 22)
+	gear_up_button.visible = false
+	gear_up_button.pressed.connect(func(): gear_shift_requested.emit(1))
+	drive_layer.add_child(gear_up_button)
+	drive_mode_label = _label(drive_layer, "DRIVE MODE  /  AUTOMATIC", Vector2(22, 226), 11, Color(0.60, 0.84, 0.90))
+	drive_mode_label.size = Vector2(250, 22)
 
 	status_label = _label(drive_layer, "FOLLOW THE COAST  •  ENJOY THE DRIVE", Vector2.ZERO, 11, Color(0.78, 0.88, 0.92))
 	status_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -166,55 +198,107 @@ func _build_drive_hud() -> void:
 
 func _build_menu() -> void:
 	menu_layer = ColorRect.new()
-	menu_layer.color = Color(0.005, 0.016, 0.026, 0.83)
+	menu_layer.color = Color(0.005, 0.016, 0.026, 0.78)
 	menu_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_child(menu_layer)
 	var panel := _panel(menu_layer, Vector2.ZERO, Vector2.ZERO, Color(0.012, 0.045, 0.066, 0.96))
 	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.offset_left = -268
-	panel.offset_top = -256
-	panel.offset_right = 268
-	panel.offset_bottom = 256
-	var title := _label(panel, "AZURELINE", Vector2(0, 40), 45, Color(0.91, 0.97, 1.0))
-	title.size = Vector2(536, 58)
+	panel.offset_left = -340
+	panel.offset_top = -325
+	panel.offset_right = 340
+	panel.offset_bottom = 325
+	var title := _label(panel, "AZURELINE DRIVE", Vector2(0, 22), 42, Color(0.91, 0.97, 1.0))
+	title.size = Vector2(680, 54)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var sub := _label(panel, "911 GT3 RS INSPIRED  /  COASTAL DRIVE", Vector2(0, 98), 16, Color(0.35, 0.82, 0.92))
-	sub.size = Vector2(536, 26)
+	var sub := _label(panel, "911 GT3 RS INSPIRED  /  COASTAL LOOP", Vector2(0, 77), 15, Color(0.35, 0.82, 0.92))
+	sub.size = Vector2(680, 24)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var strap := _label(panel, "THE WEST COAST LOOP  •  PRECISION DRIVE", Vector2(0, 133), 11, Color(0.64, 0.78, 0.83))
-	strap.size = Vector2(536, 22)
+	var strap := _label(panel, "A PREMIUM DRIVE THROUGH THE AZURE COAST", Vector2(0, 106), 10, Color(0.64, 0.78, 0.83))
+	strap.size = Vector2(680, 20)
 	strap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var divider := ColorRect.new()
 	divider.color = Color(0.20, 0.59, 0.69, 0.6)
-	divider.position = Vector2(76, 170)
-	divider.size = Vector2(384, 1)
+	divider.position = Vector2(82, 137)
+	divider.size = Vector2(516, 1)
 	panel.add_child(divider)
-	var select_label := _label(panel, "SELECT BODY FINISH", Vector2(0, 194), 12, Color(0.68, 0.85, 0.90))
-	select_label.size = Vector2(536, 22)
+
+	var select_label := _label(panel, "PAINT FINISH", Vector2(0, 154), 12, Color(0.68, 0.85, 0.90))
+	select_label.size = Vector2(680, 20)
 	select_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var paints := HBoxContainer.new()
-	paints.position = Vector2(120, 230)
-	paints.size = Vector2(296, 56)
+	paints.position = Vector2(190, 180)
+	paints.size = Vector2(300, 52)
 	paints.alignment = BoxContainer.ALIGNMENT_CENTER
 	paints.add_theme_constant_override("separation", 12)
 	panel.add_child(paints)
-	_add_paint_chip(paints, Color(0.92, 0.16, 0.055), "GUARDS RED")
-	_add_paint_chip(paints, Color(0.96, 0.72, 0.12), "GT YELLOW")
-	_add_paint_chip(paints, Color(0.055, 0.16, 0.23), "OCEAN BLUE")
-	var start := _make_button("START ENGINE   ▶", Vector2(330, 76), Color(0.035, 0.40, 0.50, 1.0))
-	start.position = Vector2(103, 314)
-	start.size = Vector2(330, 76)
+	_add_paint_chip(paints, Color(0.93, 0.95, 0.96), "WHITE")
+	_add_paint_chip(paints, Color(0.73, 0.035, 0.055), "RACING RED")
+	_add_paint_chip(paints, Color(0.55, 0.60, 0.64), "SILVER")
+
+	var mode_label := _label(panel, "DRIVING MODE", Vector2(0, 244), 12, Color(0.68, 0.85, 0.90))
+	mode_label.size = Vector2(680, 20)
+	mode_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var mode_select := OptionButton.new()
+	mode_select.position = Vector2(145, 269)
+	mode_select.size = Vector2(390, 46)
+	mode_select.add_item("Automatic gears")
+	mode_select.add_item("Manual PDK  /  Paddle shift")
+	mode_select.add_item("Lane assist cruise")
+	mode_select.add_theme_font_size_override("font_size", 14)
+	mode_select.add_theme_color_override("font_color", Color(0.93, 0.98, 1.0))
+	mode_select.add_theme_stylebox_override("normal", _style(Color(0.045, 0.095, 0.12, 1.0), 10))
+	mode_select.add_theme_stylebox_override("hover", _style(Color(0.07, 0.15, 0.18, 1.0), 10))
+	mode_select.item_selected.connect(func(index: int):
+		var modes := ["automatic", "manual", "cruise"]
+		mode_requested.emit(modes[index])
+	)
+	panel.add_child(mode_select)
+
+	var traffic_check := CheckButton.new()
+	traffic_check.text = "TRAFFIC"
+	traffic_check.button_pressed = true
+	traffic_check.position = Vector2(185, 324)
+	traffic_check.size = Vector2(145, 38)
+	traffic_check.add_theme_font_size_override("font_size", 12)
+	traffic_check.add_theme_color_override("font_color", Color(0.88, 0.95, 0.97))
+	traffic_check.toggled.connect(func(enabled: bool): traffic_requested.emit(enabled))
+	panel.add_child(traffic_check)
+	var plate_check := CheckButton.new()
+	plate_check.text = "LICENSE PLATE"
+	plate_check.button_pressed = true
+	plate_check.position = Vector2(365, 324)
+	plate_check.size = Vector2(170, 38)
+	plate_check.add_theme_font_size_override("font_size", 12)
+	plate_check.add_theme_color_override("font_color", Color(0.88, 0.95, 0.97))
+	plate_check.toggled.connect(func(enabled: bool): plate_requested.emit(enabled))
+	panel.add_child(plate_check)
+
+	var view_button := _make_button("CENTER VIEW", Vector2(165, 45), Color(0.025, 0.14, 0.18, 0.94))
+	view_button.position = Vector2(150, 376)
+	view_button.size = Vector2(165, 45)
+	view_button.pressed.connect(func(): showroom_view_requested.emit())
+	panel.add_child(view_button)
+	var controls_button := _make_button("CONTROLS", Vector2(165, 45), Color(0.025, 0.14, 0.18, 0.94))
+	controls_button.position = Vector2(365, 376)
+	controls_button.size = Vector2(165, 45)
+	controls_button.pressed.connect(func(): controls_layer.visible = true)
+	panel.add_child(controls_button)
+
+	var start := _make_button("DRIVE THE COAST   ▶", Vector2(360, 68), Color(0.67, 0.13, 0.15, 1.0))
+	start.position = Vector2(160, 445)
+	start.size = Vector2(360, 68)
 	start.add_theme_font_size_override("font_size", 18)
 	start.pressed.connect(func():
+		controls_layer.visible = false
 		menu_layer.visible = false
 		start_requested.emit()
 	)
 	panel.add_child(start)
-	var foot := _label(panel, "LANDSCAPE  •  TOUCH CONTROLS  •  CHASE / HOOD CAMERA", Vector2(0, 420), 10, Color(0.48, 0.70, 0.76))
-	foot.size = Vector2(536, 20)
+	var foot := _label(panel, "LANDSCAPE  •  TOUCH / KEYBOARD  •  CHASE / HOOD CAMERA", Vector2(0, 535), 10, Color(0.48, 0.70, 0.76))
+	foot.size = Vector2(680, 20)
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var version := _label(panel, "MOBILE DEVELOPMENT BUILD  0.3.0", Vector2(0, 475), 9, Color(0.35, 0.55, 0.61))
-	version.size = Vector2(536, 18)
+	var version := _label(panel, "MOBILE DEVELOPMENT BUILD  0.4.0", Vector2(0, 590), 9, Color(0.35, 0.55, 0.61))
+	version.size = Vector2(680, 18)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 func _build_pause() -> void:
@@ -251,6 +335,38 @@ func _build_pause() -> void:
 	var hint := _label(panel, "TAP CONTINUE WHEN READY", Vector2(0, 282), 9, Color(0.43, 0.68, 0.75))
 	hint.size = Vector2(360, 20)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+func _build_controls() -> void:
+	controls_layer = ColorRect.new()
+	controls_layer.color = Color(0.003, 0.012, 0.02, 0.88)
+	controls_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	controls_layer.visible = false
+	root.add_child(controls_layer)
+	var panel := _panel(controls_layer, Vector2.ZERO, Vector2.ZERO, Color(0.012, 0.055, 0.075, 0.98))
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.offset_left = -270
+	panel.offset_top = -220
+	panel.offset_right = 270
+	panel.offset_bottom = 220
+	var title := _label(panel, "DRIVING CONTROLS", Vector2(0, 26), 27, Color(0.92, 0.98, 1.0))
+	title.size = Vector2(540, 42)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var lines := [
+		"STEERING     A / D  or  ← / →   •   TOUCH LEFT / RIGHT",
+		"THROTTLE     W  or  ↑   •   HOLD THROTTLE",
+		"BRAKE        S  or  ↓   •   HOLD BRAKE",
+		"MANUAL PDK   Q / E   •   − / + ON-SCREEN SHIFTERS",
+		"CAMERA       SWITCH BETWEEN CHASE AND HOOD VIEWS",
+		"PAUSE        ESC  or  PAUSE BUTTON"
+	]
+	for i in range(lines.size()):
+		var line := _label(panel, lines[i], Vector2(28, 92 + i * 35), 12, Color(0.75, 0.88, 0.92))
+		line.size = Vector2(484, 25)
+	var close := _make_button("BACK TO GARAGE", Vector2(220, 48), Color(0.035, 0.36, 0.44, 1.0))
+	close.position = Vector2(160, 350)
+	close.size = Vector2(220, 48)
+	close.pressed.connect(func(): controls_layer.visible = false)
+	panel.add_child(close)
 
 func _add_paint_chip(parent: HBoxContainer, color: Color, name_text: String) -> void:
 	var chip := Button.new()
@@ -341,9 +457,16 @@ func _style(color: Color, radius: int) -> StyleBoxFlat:
 func set_paused(value: bool) -> void:
 	pause_layer.visible = value
 
-func update_drive(speed: float, rpm: float, gear: int, distance_km: float, elapsed: float, progress_ratio: float, offroad: bool, points: int, line_score: int, line_multiplier: float, corner_angle: float, clean_line: bool) -> void:
+func update_drive(speed: float, rpm: float, gear: int, distance_km: float, elapsed: float, progress_ratio: float, offroad: bool, points: int, line_score: int, line_multiplier: float, corner_angle: float, clean_line: bool, driving_mode: String, cruise_active: bool) -> void:
 	if speed_gauge:
 		speed_gauge.set_reading(speed, rpm, gear)
+	if drive_mode_label:
+		var mode_text := "AUTOMATIC GEARS" if driving_mode == "automatic" else ("MANUAL PDK" if driving_mode == "manual" else "LANE ASSIST CRUISE")
+		drive_mode_label.text = "DRIVE MODE  /  " + mode_text + ("  •  ACTIVE" if cruise_active else "")
+	if gear_up_button:
+		gear_up_button.visible = driving_mode == "manual"
+	if gear_down_button:
+		gear_down_button.visible = driving_mode == "manual"
 	if timer_label:
 		timer_label.text = _time_string(elapsed)
 	if distance_label:
