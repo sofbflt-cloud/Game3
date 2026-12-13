@@ -45,9 +45,20 @@ func _build_architecture() -> void:
 	_add_box("Front_Ceiling_Beam", Vector3(35.0, 0.48, 0.7), Vector3(0.0, 18.0, 11.2), structure)
 	_add_box("Rear_Ceiling_Beam", Vector3(35.0, 0.48, 0.7), Vector3(0.0, 18.0, -12.0), structure)
 	var slat_mat := _material(Color(0.025, 0.050, 0.062), 0.44, 0.30)
+	var slat_mesh := BoxMesh.new()
+	slat_mesh.size = Vector3(0.055, 5.8, 0.14)
+	var slats := MultiMesh.new()
+	slat.transform_format = MultiMesh.TRANSFORM_3D
+	slat.mesh = slat_mesh
+	slat.instance_count = 19
 	for i in range(19):
 		var x := -11.8 + float(i) * 1.31
-		_add_box("Rear_Acoustic_Slat_%02d" % i, Vector3(0.055, 5.8, 0.14), Vector3(x, 14.0, -11.95), slat_mat)
+		slat.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(x, 14.0, -11.95)))
+	var slat_instance := MultiMeshInstance3D.new()
+	slat_instance.name = "Rear_Acoustic_Slats"
+	slat_instance.multimesh = slats
+	slat_instance.material_override = slat_mat
+	add_child(slat_instance)
 	var cyan := _material(Color(0.10, 0.68, 0.76), 0.24, 0.45)
 	cyan.emission_enabled = true
 	cyan.emission = Color(0.03, 0.28, 0.35)
@@ -70,11 +81,8 @@ func _build_display_platform() -> void:
 	var ring_mat := _material(Color(0.10, 0.72, 0.80), 0.22, 0.48)
 	ring_mat.emission_enabled = true
 	ring_mat.emission = Color(0.02, 0.24, 0.30)
-	for radius in [5.28, 5.58]:
-		for i in range(64):
-			var angle := TAU * float(i) / 64.0
-			var p := Vector3(cos(angle) * radius, 10.155, sin(angle) * radius)
-			_add_box("Plinth_Ring_%s_%02d" % [str(radius), i], Vector3(0.14, 0.025, 0.035), p, ring_mat, Vector3(0.0, -angle, 0.0))
+	_add_ring_instances(5.28, 64, ring_mat, "Plinth_Inner_Light_Ring")
+	_add_ring_instances(5.58, 64, ring_mat, "Plinth_Outer_Light_Ring")
 	var centre_mat := _material(Color(0.055, 0.075, 0.084), 0.20, 0.66)
 	_add_box("Vehicle_Alignment_Mark", Vector3(0.035, 0.018, 8.2), Vector3(0.0, 10.16, 0.0), centre_mat)
 
@@ -125,6 +133,24 @@ func _build_brand_details() -> void:
 	add_child(sign)
 	_add_box("Brand_Accent_Left", Vector3(0.07, 0.55, 0.07), Vector3(-3.45, 17.0, -12.45), logo_line)
 	_add_box("Brand_Accent_Right", Vector3(0.07, 0.55, 0.07), Vector3(3.45, 17.0, -12.45), logo_line)
+
+func _add_ring_instances(radius: float, count: int, material: Material, object_name: String) -> void:
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.14, 0.025, 0.035)
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.mesh = mesh
+	multimesh.instance_count = count
+	for i in range(count):
+		var angle := TAU * float(i) / float(count)
+		var position := Vector3(cos(angle) * radius, 10.155, sin(angle) * radius)
+		var basis := Basis(Vector3.UP, -angle)
+		multimesh.set_instance_transform(i, Transform3D(basis, position))
+	var instance := MultiMeshInstance3D.new()
+	instance.name = object_name
+	instance.multimesh = multimesh
+	instance.material_override = material
+	add_child(instance)
 
 func _add_box(object_name: String, dimensions: Vector3, position: Vector3, material: Material, rotation: Vector3 = Vector3.ZERO) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
