@@ -6,6 +6,11 @@ on:
     paths:
       - "AZURELINE-DRIVE/**"
       - ".github/workflows/android-apk.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "AZURELINE-DRIVE/**"
+      - ".github/workflows/android-apk.yml"
   workflow_dispatch:
 
 permissions:
@@ -122,6 +127,7 @@ jobs:
           retention-days: 30
 
       - name: Publish direct APK download release
+        if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-build-${{ github.run_id }}
@@ -134,6 +140,7 @@ jobs:
           files: AZURELINE-DRIVE/build/AZURELINE-DRIVE-Android.apk
 
       - name: Print direct download URL
+        if: github.event_name != 'pull_request'
         shell: bash
         run: |
           echo "https://github.com/${GITHUB_REPOSITORY}/releases/download/apk-build-${GITHUB_RUN_ID}/AZURELINE-DRIVE-Android.apk" >> "$GITHUB_STEP_SUMMARY"
